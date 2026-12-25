@@ -1,0 +1,663 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GitHub Update Automation</title>
+<style>
+  /* palette comes from code.gs at runtime; these are the fallbacks */
+  :root{
+    --page:#fff6d8; --page2:#ffffff; --header:#8a4b00; --headerText:#ffffff;
+    --card:#ffffff; --line:#d0d7de; --ink:#0b1220; --muted:#57606a;
+    --accent:#0969da; --green:#1a7f37; --greenBtn:#1f883d; --amber:#9a6700; --red:#cf222e;
+    --h0:#ffffff; --h1:#d7f5dd; --h2:#9be9a8; --h3:#40c463; --h4:#216e39;
+    --radius:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(1000px 460px at 8% -12%, rgba(64,196,99,.16), transparent 62%),
+      radial-gradient(760px 380px at 96% -6%, rgba(242,201,76,.22), transparent 60%),
+      var(--page);
+    color:var(--ink);
+    font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    min-height:100vh; -webkit-font-smoothing:antialiased;
+    transition:background .35s ease;
+  }
+  .wrap{max-width:1080px;margin:0 auto;padding:28px 20px 64px}
+
+  /* ---------- hero (mirrors the e-mail header bar) ---------- */
+  .hero{
+    background:var(--header);color:var(--headerText);border-radius:var(--radius);
+    padding:20px 22px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;
+    box-shadow:0 10px 30px rgba(13,17,23,.16);transition:background .35s ease;
+  }
+  .logo{width:46px;height:46px;border-radius:12px;flex:none;background:rgba(255,255,255,.16);
+    display:flex;align-items:center;justify-content:center;border:1px solid rgba(255,255,255,.22)}
+  .logo svg{width:26px;height:26px;fill:#fff}
+  .hero h1{font-size:20px;margin:0;letter-spacing:-.01em}
+  .hero .sub{font-size:12.5px;opacity:.82;margin-top:2px}
+  .pill{margin-left:auto;font:600 11.5px/1 inherit;letter-spacing:.06em;text-transform:uppercase;
+    padding:7px 12px;border-radius:999px;background:rgba(255,255,255,.18);
+    border:1px solid rgba(255,255,255,.28);color:#fff}
+  .pill.on{background:rgba(255,255,255,.95);color:#0d3b1e}
+  .pill.off{background:rgba(255,255,255,.16);color:#fff}
+
+  /* ---------- layout ---------- */
+  .grid{display:grid;grid-template-columns:1.22fr .78fr;gap:16px;align-items:start;margin-top:16px}
+  @media (max-width:880px){.grid{grid-template-columns:1fr}}
+
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px;margin-bottom:16px;
+    box-shadow:0 1px 2px rgba(11,18,32,.04)}
+  .card h2{font:600 11.5px/1.3 inherit;letter-spacing:.09em;text-transform:uppercase;color:var(--muted);margin:0 0 14px}
+  .card h2 span{text-transform:none;letter-spacing:0;font-weight:400}
+
+  label{display:block;font-size:12.5px;font-weight:600;color:#24292f;margin:0 0 6px}
+  .hint{font-size:11.5px;color:var(--muted);font-weight:400;margin-top:4px;line-height:1.55}
+  input[type=text],input[type=password],select{
+    width:100%;padding:10px 12px;border-radius:9px;border:1px solid var(--line);
+    background:#fff;color:var(--ink);font:inherit;outline:none;transition:border-color .15s,box-shadow .15s}
+  input:focus,select:focus{border-color:var(--greenBtn);box-shadow:0 0 0 3px rgba(31,136,61,.15)}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .field{margin-bottom:14px}
+  @media (max-width:560px){.row{grid-template-columns:1fr}}
+  .tokwrap{position:relative}
+  .tokwrap input{padding-right:62px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
+  .eye{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:0;color:var(--muted);
+    font:600 11px/1 inherit;cursor:pointer;padding:6px 8px;border-radius:6px}
+  .eye:hover{color:var(--ink);background:#f6f8fa}
+
+  .check{display:flex;gap:9px;align-items:flex-start;font-size:12.5px;color:#24292f;margin:2px 0 16px;cursor:pointer}
+  .check input{margin:2px 0 0;accent-color:var(--greenBtn);width:15px;height:15px}
+
+  .actions{display:flex;gap:9px;flex-wrap:wrap}
+  button{font:600 13px/1 inherit;padding:11px 16px;border-radius:9px;border:1px solid var(--line);
+    background:#f6f8fa;color:#24292f;cursor:pointer;transition:transform .06s,background .15s,border-color .15s}
+  button:hover{background:#eef1f4;border-color:#afb8c1}
+  button:active{transform:translateY(1px)}
+  button:disabled{opacity:.55;cursor:not-allowed;transform:none}
+  .primary{background:var(--greenBtn);border-color:rgba(31,136,61,.4);color:#fff;box-shadow:0 2px 10px rgba(31,136,61,.28)}
+  .primary:hover{background:#1a7f37}
+  .danger{color:#cf222e;border-color:rgba(207,34,46,.35);background:#fff5f5}
+  .danger:hover{background:#ffe9e9}
+
+  /* ---------- latest report mirror ---------- */
+  .rep-head{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  .who{font:700 16px/1.3 inherit}
+  .who small{font-weight:400;color:var(--muted);font-size:13px}
+  .status{font:600 11px/1 inherit;letter-spacing:.05em;text-transform:uppercase;padding:6px 10px;border-radius:999px;white-space:nowrap}
+  .figs{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+  @media (max-width:520px){.figs{grid-template-columns:repeat(2,1fr)}}
+  .fig{background:#f6f8fa;border:1px solid var(--line);border-radius:10px;padding:9px 10px}
+  .fig .k{font:600 10px/1.3 inherit;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+  .fig .v{font:700 18px/1.35 inherit}
+
+  .heat{display:flex;gap:5px;flex-wrap:wrap;margin-top:2px}
+  .heat i{width:26px;height:26px;border-radius:7px;display:block;border:1px solid rgba(11,18,32,.07)}
+  .heat-legend{display:flex;align-items:center;gap:5px;margin-top:10px;font-size:11px;color:var(--muted)}
+  .heat-legend i{width:13px;height:13px;border-radius:4px;display:block;border:1px solid rgba(11,18,32,.07)}
+
+  .kv{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px dashed #e6e9ed;font-size:13px}
+  .kv:last-child{border-bottom:none}
+  .kv span{color:var(--muted)}
+  .kv b{font-weight:600;text-align:right}
+  .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px}
+
+  .log{background:#fbfcfd;border:1px solid var(--line);border-radius:12px;padding:13px;margin-top:12px;
+    font:12.5px/1.65 ui-monospace,SFMono-Regular,Menlo,monospace;color:#24292f;max-height:220px;overflow:auto;white-space:pre-wrap;word-break:break-word}
+  .log .ok{color:var(--green)} .log .err{color:var(--red)} .log .dim{color:var(--muted)}
+
+  .banner{border-radius:12px;padding:13px 16px;margin:16px 0 0;font-size:13px;border:1px solid}
+  .banner.info{background:#eef6ff;border-color:#b6dcff;color:#0a3069}
+  .banner.warn{background:#fff8c5;border-color:#e6c34a;color:#7a4a00}
+  .banner.hide{display:none}
+
+  .toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);opacity:0;pointer-events:none;
+    background:#0d1117;border:1px solid #30363d;border-radius:11px;padding:12px 18px;font-size:13px;color:#fff;
+    box-shadow:0 14px 34px rgba(0,0,0,.32);transition:.22s;max-width:90vw;z-index:50}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .toast.ok{border-color:rgba(63,185,80,.7)} .toast.err{border-color:rgba(248,81,73,.8)}
+  .spin{display:inline-block;width:12px;height:12px;border:2px solid rgba(255,255,255,.4);
+    border-top-color:#fff;border-radius:50%;margin-right:7px;animation:sp .7s linear infinite;vertical-align:-1px}
+  button:not(.primary) .spin{border-color:rgba(36,41,47,.25);border-top-color:#24292f}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  footer{color:#6e7781;font-size:11.5px;text-align:center;margin-top:22px;line-height:1.7}
+  a{color:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="hero">
+    <div class="logo">
+      <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.4 7.4 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A7.995 7.995 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>
+    </div>
+    <div>
+      <h1>GitHub Update Automation</h1>
+      <div class="sub">Weekly + month-end activity reports, delivered to your inbox</div>
+    </div>
+    <div class="pill off" id="statusPill">not configured</div>
+  </div>
+
+  <div class="banner info hide" id="previewBanner">
+    <b>Preview mode.</b> Running outside Apps Script, so the buttons cannot reach your script and the
+    sample data below is fake. Deploy as a web app to use it for real.
+  </div>
+  <div class="banner warn hide" id="warnBanner"></div>
+
+  <div class="grid">
+    <!-- ---------------- left: settings ---------------- -->
+    <div>
+      <form class="card" id="settingsForm" autocomplete="off">
+        <h2>1 · Connection</h2>
+
+        <div class="field">
+          <label for="username">GitHub username</label>
+          <input type="text" id="username" placeholder="octocat" spellcheck="false">
+        </div>
+
+        <div class="field">
+          <label for="token">Personal Access Token (PAT)</label>
+          <div class="tokwrap">
+            <input type="password" id="token" placeholder="github_pat_… or ghp_…" spellcheck="false">
+            <button type="button" class="eye" id="eyeBtn">SHOW</button>
+          </div>
+          <div class="hint" id="tokenHint">
+            Stored in Script Properties only — never in this page, never in the e-mail.
+            Fine-grained token: <b>User → read</b> + <b>Contents → read-only</b>. Leave blank to keep the saved one.
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="field">
+            <label for="emails">Report e-mail(s)</label>
+            <input type="text" id="emails" placeholder="you@gmail.com, team@example.com" spellcheck="false">
+            <div class="hint">Comma-separate for several recipients.</div>
+          </div>
+          <div class="field">
+            <label for="cc">CC (optional)</label>
+            <input type="text" id="cc" placeholder="cc@example.com" spellcheck="false">
+            <div class="hint">Leave empty if not needed.</div>
+          </div>
+        </div>
+
+        <h2 style="margin-top:20px">2 · Schedule</h2>
+
+        <div class="row">
+          <div class="field">
+            <label for="weeklyDay">Weekly report — day</label>
+            <select id="weeklyDay">
+              <option value="MONDAY">Monday</option>
+              <option value="TUESDAY">Tuesday</option>
+              <option value="WEDNESDAY">Wednesday</option>
+              <option value="THURSDAY">Thursday</option>
+              <option value="FRIDAY">Friday</option>
+              <option value="SATURDAY" selected>Saturday</option>
+              <option value="SUNDAY">Sunday</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="weeklyHour">Weekly report — hour</label>
+            <select id="weeklyHour"></select>
+            <div class="hint">Covers the previous 7 days.</div>
+          </div>
+        </div>
+
+        <div class="row">
+          <div class="field">
+            <label for="monthlyMode">Monthly report — when</label>
+            <select id="monthlyMode">
+              <option value="LAST_DAY" selected>Last day of the month</option>
+              <option value="FIRST_DAY">1st of the next month</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="monthlyHour">Monthly report — hour</label>
+            <select id="monthlyHour"></select>
+            <div class="hint">Covers the whole calendar month.</div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="timezone">Time zone</label>
+          <select id="timezone"></select>
+          <div class="hint">Dates and times in the reports use this zone.</div>
+        </div>
+
+        <label class="check">
+          <input type="checkbox" id="autoInstall" checked>
+          <span>Install / refresh the time-based triggers when I save</span>
+        </label>
+
+        <div class="actions">
+          <button type="submit" class="primary" id="saveBtn">Save &amp; verify</button>
+          <button type="button" id="installBtn">Install triggers</button>
+          <button type="button" id="removeBtn" class="danger">Remove triggers</button>
+        </div>
+      </form>
+
+      <div class="card">
+        <h2>3 · Send a report now</h2>
+        <p class="hint" style="margin:-6px 0 14px">Real e-mails to the addresses above, with live GitHub data.</p>
+        <div class="actions">
+          <button type="button" id="weeklyNow">Send weekly report</button>
+          <button type="button" id="monthlyNow">Send monthly report</button>
+          <button type="button" id="testMail">Send test mail</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ---------------- right: mirrors ---------------- -->
+    <div>
+      <div class="card">
+        <h2>Latest report <span id="repWhen"></span></h2>
+        <div id="repEmpty" class="hint">No report has been sent yet. Press <b>Send weekly report</b> to create the first one.</div>
+
+        <div id="repBody" style="display:none">
+          <div class="rep-head">
+            <div>
+              <div class="who" id="repName">—</div>
+              <div class="hint" id="repMeta" style="margin-top:3px">—</div>
+            </div>
+            <div class="status" id="repStatus">—</div>
+          </div>
+
+          <div class="figs">
+            <div class="fig"><div class="k">Commits</div><div class="v" id="repCommits">0</div></div>
+            <div class="fig"><div class="k">Repos</div><div class="v" id="repRepos">0</div></div>
+            <div class="fig"><div class="k">Active days</div><div class="v" id="repDays">0</div></div>
+            <div class="fig"><div class="k">Followers</div><div class="v" id="repFollowers">0</div></div>
+          </div>
+
+          <div class="hint" style="margin-bottom:6px" id="repPeriod">—</div>
+          <div class="heat" id="repHeat"></div>
+          <div class="heat-legend">
+            <span>less</span>
+            <i data-lvl="0"></i><i data-lvl="1"></i><i data-lvl="2"></i><i data-lvl="3"></i><i data-lvl="4"></i>
+            <span>more</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Status</h2>
+        <div class="kv"><span>Account</span><b id="stUser">—</b></div>
+        <div class="kv"><span>Token</span><b id="stToken">—</b></div>
+        <div class="kv"><span>Recipients</span><b id="stMail">—</b></div>
+        <div class="kv"><span>Weekly</span><b id="stWeekly">—</b></div>
+        <div class="kv"><span>Monthly</span><b id="stMonthly">—</b></div>
+        <div class="kv"><span>Triggers</span><b id="stTrig">—</b></div>
+        <div class="kv"><span>Sheet log</span><b id="stSheet">—</b></div>
+        <div class="kv"><span>Last weekly</span><b id="stLastW">never</b></div>
+        <div class="kv"><span>Last monthly</span><b id="stLastM">never</b></div>
+      </div>
+
+      <div class="card">
+        <h2>Activity log</h2>
+        <div class="log" id="logBox"><span class="dim">Nothing yet. Save your settings to begin.</span></div>
+        <div class="actions" style="margin-top:12px">
+          <button type="button" id="refreshBtn">Refresh</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    GitHub Update Automation · <span id="ver">v1.0.0</span><br>
+    Token lives in Script Properties · Reports use the GitHub REST API · Built for Google Apps Script
+  </footer>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var $ = function (id) { return document.getElementById(id); };
+  var HAS_GAS = (typeof google !== "undefined" && google.script && google.script.run);
+  var TZS = ["Asia/Kolkata", "Asia/Dubai", "Asia/Singapore", "Asia/Tokyo", "Europe/London",
+             "Europe/Berlin", "America/New_York", "America/Chicago", "America/Los_Angeles",
+             "Australia/Sydney", "UTC"];
+
+  /* ---------- palette (overwritten by code.gs at runtime) ---------- */
+  var THEME = {
+    activePage: '#e8f6ec', activeHeader: '#0d3b1e',
+    lightPage: '#fffbe8', lightHeader: '#5c4a00',
+    quietPage: '#fff6d8', quietHeader: '#8a4b00',
+    dayScale: ['#ffffff', '#d7f5dd', '#9be9a8', '#40c463', '#216e39']
+  };
+
+  var css = document.documentElement.style;
+  function applyPalette(t) {
+    if (!t) return;
+    THEME = t;
+    var scale = t.dayScale || THEME.dayScale;
+    css.setProperty('--h0', scale[0] || '#ffffff');
+    css.setProperty('--h1', scale[1] || '#d7f5dd');
+    css.setProperty('--h2', scale[2] || '#9be9a8');
+    css.setProperty('--h3', scale[3] || '#40c463');
+    css.setProperty('--h4', scale[4] || '#216e39');
+  }
+  /** whole-page mood: green = active & configured, pale yellow = set up, yellow = needs attention */
+  function applyMood(mood) {
+    var map = {
+      active: { page: THEME.activePage, header: THEME.activeHeader },
+      light:  { page: THEME.lightPage,  header: THEME.lightHeader },
+      quiet:  { page: THEME.quietPage,  header: THEME.quietHeader }
+    };
+    var m = map[mood] || map.quiet;
+    css.setProperty('--page', m.page);
+    css.setProperty('--header', m.header);
+  }
+
+  /* ---------- toast ---------- */
+  var toastTimer = null;
+  function toast(msg, kind) {
+    var t = $("toast");
+    t.className = "toast show " + (kind || "");
+    t.textContent = msg;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.className = "toast " + (kind || ""); }, 4400);
+  }
+
+  function busy(btn, on, label) {
+    if (!btn) return;
+    if (on) {
+      btn.dataset.label = btn.dataset.label || btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spin"></span>' + (label || "Working…");
+    } else {
+      btn.disabled = false;
+      if (btn.dataset.label) btn.innerHTML = btn.dataset.label;
+    }
+  }
+
+  /* ---------- selects ---------- */
+  function fillHours(sel, def) {
+    for (var h = 0; h < 24; h++) {
+      var o = document.createElement("option");
+      o.value = String(h);
+      o.textContent = (h < 10 ? "0" : "") + h + ":00";
+      if (h === def) o.selected = true;
+      sel.appendChild(o);
+    }
+  }
+  function fillTz(sel, val) {
+    if (!sel.dataset.filled) {
+      TZS.forEach(function (z) {
+        var o = document.createElement("option");
+        o.value = z; o.textContent = z;
+        sel.appendChild(o);
+      });
+      sel.dataset.filled = "1";
+    }
+    if (val && !Array.prototype.some.call(sel.options, function (o) { return o.value === val; })) {
+      var o2 = document.createElement("option");
+      o2.value = val; o2.textContent = val;
+      sel.appendChild(o2);
+    }
+    if (val) sel.value = val;
+  }
+  fillHours($("weeklyHour"), 19);
+  fillHours($("monthlyHour"), 8);
+  fillTz($("timezone"), "Asia/Kolkata");
+
+  $("eyeBtn").addEventListener("click", function () {
+    var i = $("token");
+    var show = i.type === "password";
+    i.type = show ? "text" : "password";
+    this.textContent = show ? "HIDE" : "SHOW";
+  });
+
+  /* ---------- helpers ---------- */
+  function esc(v) {
+    return String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+  function pad(n) { n = String(n == null ? 0 : n); return n.length < 2 ? "0" + n : n; }
+  function cap(s) { s = String(s || ""); return s.charAt(0) + s.slice(1).toLowerCase(); }
+  function fmtWhen(iso) {
+    if (!iso) return "never";
+    try {
+      return new Date(iso).toLocaleString(undefined,
+        { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" });
+    } catch (e) { return iso; }
+  }
+  function heatLevel(n) {
+    if (!n) return 0;
+    if (n === 1) return 1;
+    if (n <= 3) return 2;
+    if (n <= 6) return 3;
+    return 4;
+  }
+
+  /* ---------- latest report mirror ---------- */
+  function renderReport(rep) {
+    if (!rep || !rep.kind) {
+      $("repEmpty").style.display = "";
+      $("repBody").style.display = "none";
+      $("repWhen").textContent = "";
+      return;
+    }
+    $("repEmpty").style.display = "none";
+    $("repBody").style.display = "";
+    $("repWhen").textContent = "· " + rep.kind + " · " + fmtWhen(rep.at);
+
+    $("repName").innerHTML = esc(rep.name || rep.username || "—") +
+      ' <small>@' + esc(rep.username || "") + "</small>";
+    $("repMeta").textContent = rep.period || "";
+
+    var st = $("repStatus");
+    st.textContent = rep.status || "—";
+    st.style.color = rep.statusColor || "#57606a";
+    st.style.background = rep.statusBg || "#f6f8fa";
+    st.style.border = "1px solid " + (rep.statusColor || "#d0d7de") + "33";
+
+    $("repCommits").textContent = rep.commits || 0;
+    $("repRepos").textContent = rep.repos || 0;
+    $("repDays").textContent = (rep.activeDays || 0) + "/" + (rep.totalDays || 7);
+    $("repFollowers").textContent = rep.followers || 0;
+    $("repPeriod").textContent = rep.subject || "";
+
+    var heat = $("repHeat");
+    heat.innerHTML = "";
+    (rep.days || []).forEach(function (d) {
+      var i = document.createElement("i");
+      i.style.background = THEME.dayScale[heatLevel(d.n)];
+      i.title = d.label + " · " + d.n + " action(s)";
+      heat.appendChild(i);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll(".heat-legend i"), function (el) {
+      el.style.background = THEME.dayScale[Number(el.dataset.lvl) || 0];
+    });
+  }
+
+  /* ---------- render everything ---------- */
+  function render(s) {
+    if (!s) return;
+    if (s.theme) applyPalette(s.theme);
+    if (s.version) $("ver").textContent = "v" + s.version;
+
+    $("username").value = s.username || "";
+    $("emails").value = s.emails || "";
+    $("cc").value = s.cc || "";
+    if (s.weeklyDay) $("weeklyDay").value = s.weeklyDay;
+    if (typeof s.weeklyHour === "number") $("weeklyHour").value = String(s.weeklyHour);
+    if (s.monthlyMode) $("monthlyMode").value = s.monthlyMode;
+    if (typeof s.monthlyHour === "number") $("monthlyHour").value = String(s.monthlyHour);
+    if (s.timezone) fillTz($("timezone"), s.timezone);
+
+    if (s.tokenSet) {
+      $("token").placeholder = "saved: " + (s.tokenHint || "••••") + " — leave blank to keep it";
+      $("tokenHint").innerHTML = "A token is already saved (<b>" + esc(s.tokenHint) +
+        "</b>). Leave the field blank to keep it, or paste a new one to replace it.";
+    }
+
+    var configured = !!(s.username && s.tokenSet && s.emails);
+    var triggers = (s.triggers || []).length;
+
+    var pill = $("statusPill");
+    pill.textContent = configured ? (triggers ? "automation live" : "not scheduled") :
+                                   "not configured";
+    pill.className = "pill " + (configured && triggers ? "on" : "off");
+
+    /* page mood: green once live, pale yellow once configured, yellow when incomplete */
+    applyMood(configured && triggers ? "active" : configured ? "light" : "quiet");
+
+    $("stUser").textContent = s.username ? "@" + s.username : "—";
+    $("stToken").innerHTML = s.tokenSet
+      ? '<span class="dot" style="background:#1a7f37"></span>' + esc(s.tokenHint || "saved")
+      : '<span class="dot" style="background:#cf222e"></span>missing';
+    $("stMail").textContent = s.emails || "—";
+    $("stWeekly").textContent = cap(s.weeklyDay || "SATURDAY") + " · " + pad(s.weeklyHour) + ":00";
+    $("stMonthly").textContent = (s.monthlyMode === "FIRST_DAY" ? "1st of month" : "last day") +
+                                 " · " + pad(s.monthlyHour) + ":00";
+    $("stTrig").innerHTML = triggers
+      ? '<span class="dot" style="background:#1a7f37"></span>' + triggers + " installed"
+      : '<span class="dot" style="background:#9a6700"></span>none';
+    $("stSheet").innerHTML = s.sheetId
+      ? '<span class="dot" style="background:#1a7f37"></span>' + esc(s.sheetTab || "on")
+      : '<span class="dot" style="background:#9a6700"></span>off';
+    $("stLastW").textContent = s.lastWeekly ? fmtWhen(s.lastWeekly.at) : "never";
+    $("stLastM").textContent = s.lastMonthly ? fmtWhen(s.lastMonthly.at) : "never";
+
+    renderReport(s.lastReport);
+    renderLog(s.log || []);
+  }
+
+  function renderLog(log) {
+    var box = $("logBox");
+    if (!log.length) { box.innerHTML = '<span class="dim">No runs recorded yet.</span>'; return; }
+    box.innerHTML = log.map(function (e) {
+      return '<div><span class="dim">' + esc(fmtWhen(e.at)) + "</span> " +
+        '<span class="' + (e.ok ? "ok" : "err") + '">' + (e.ok ? "✔" : "✖") + "</span> " +
+        esc(e.subject || e.kind) + (e.note ? ' <span class="dim">— ' + esc(e.note) + "</span>" : "") + "</div>";
+    }).join("");
+  }
+
+  function showWarn(html) {
+    var b = $("warnBanner");
+    b.innerHTML = html;
+    b.classList.remove("hide");
+  }
+
+  /* ---------- server calls ---------- */
+  function call(fn, args, btn, busyLabel) {
+    if (!HAS_GAS) { toast("Preview mode — deploy as a web app to use this.", "err"); return Promise.resolve(null); }
+    busy(btn, true, busyLabel);
+    return new Promise(function (resolve) {
+      google.script.run
+        .withSuccessHandler(function (r) { busy(btn, false); resolve(r); })
+        .withFailureHandler(function (err) {
+          busy(btn, false);
+          toast(err && err.message ? err.message : String(err), "err");
+          resolve(null);
+        })[fn](args);
+    });
+  }
+
+  $("settingsForm").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var payload = {
+      username: $("username").value.trim(),
+      token: $("token").value.trim(),
+      emails: $("emails").value.trim(),
+      cc: $("cc").value.trim(),
+      timezone: $("timezone").value,
+      weeklyDay: $("weeklyDay").value,
+      weeklyHour: parseInt($("weeklyHour").value, 10),
+      monthlyMode: $("monthlyMode").value,
+      monthlyHour: parseInt($("monthlyHour").value, 10),
+      autoInstall: $("autoInstall").checked
+    };
+    if (!payload.username) { toast("Enter your GitHub username.", "err"); return; }
+    if (!payload.emails) { toast("Enter the e-mail address for reports.", "err"); return; }
+
+    call("saveSettings", payload, $("saveBtn"), "Verifying…").then(function (r) {
+      if (!r) return;
+      $("token").value = "";
+      toast("Saved. Verified as " + r.username + " · " + r.followers + " followers.", "ok");
+      if (r.tokenMatchesUser === false) {
+        showWarn("Heads-up: the token belongs to <b>@" + esc(r.tokenOwner) + "</b> but the report is for <b>@" +
+          esc(r.username) + "</b>. Fine for public data, but check it is what you want.");
+      }
+      return call("getSettings", null).then(render);
+    });
+  });
+
+  $("installBtn").addEventListener("click", function () {
+    call("installTriggers", null, this, "Installing…").then(function (r) {
+      if (r) { toast(r.message || "Triggers installed.", "ok"); return call("getSettings", null).then(render); }
+    });
+  });
+  $("removeBtn").addEventListener("click", function () {
+    call("removeTriggers", null, this, "Removing…").then(function (r) {
+      if (r) { toast(r.message || "Triggers removed.", "ok"); return call("getSettings", null).then(render); }
+    });
+  });
+  $("weeklyNow").addEventListener("click", function () {
+    call("sendWeeklyReportNow", null, this, "Building report…").then(function (r) {
+      if (!r) return;
+      toast("Weekly report sent to " + r.to + (r.activity ? " · " + r.activity + " update(s)" : " · no updates"), "ok");
+      call("getSettings", null).then(render);
+    });
+  });
+  $("monthlyNow").addEventListener("click", function () {
+    call("sendMonthlyReportNow", $("monthlyMode").value, this, "Building report…").then(function (r) {
+      if (!r) return;
+      toast("Monthly report sent to " + r.to + " · " + r.activity + " update(s)", "ok");
+      call("getSettings", null).then(render);
+    });
+  });
+  $("testMail").addEventListener("click", function () {
+    call("testEmail", null, this, "Sending…").then(function (r) {
+      if (r) toast(r.message || "Test mail sent.", "ok");
+    });
+  });
+  $("refreshBtn").addEventListener("click", function () {
+    call("getSettings", null, this, "Refreshing…").then(function (s) {
+      if (s) { render(s); toast("Refreshed.", "ok"); }
+    });
+  });
+
+  /* ---------- boot ---------- */
+  if (!HAS_GAS) {
+    $("previewBanner").classList.remove("hide");
+    $("statusPill").textContent = "preview";
+    /* fake payload so the layout can be reviewed here */
+    var days = [];
+    for (var i = 0; i < 7; i++) days.push({ label: "d" + i, n: [0, 3, 1, 7, 2, 0, 4][i] });
+    render({
+      version: "1.0.0", username: "octocat", tokenSet: true, tokenHint: "ghp_••••7890",
+      emails: "you@gmail.com", cc: "", timezone: "Asia/Kolkata",
+      weeklyDay: "SATURDAY", weeklyHour: 19, monthlyMode: "LAST_DAY", monthlyHour: 8,
+      triggers: [{ fn: "sendWeeklyReportScheduled" }], sheetId: "1AbCd…", sheetTab: "Dec-2026",
+      lastWeekly: new Date().toISOString(), lastMonthly: null,
+      lastReport: {
+        kind: "Weekly", at: new Date().toISOString(),
+        subject: "✅ GitHub weekly update · @octocat · 8 commits in 2 repos",
+        status: "Active", statusColor: "#1a7f37", statusBg: "#dafbe1",
+        username: "octocat", name: "The Octocat", followers: 1200, following: 42,
+        commits: 8, repos: 2, activeDays: 3, totalDays: 7,
+        period: "29 Nov – 06 Dec 2026", days: days
+      },
+      log: [
+        { at: new Date().toISOString(), kind: "weekly", ok: true,
+          subject: "✅ GitHub weekly update · @octocat · 8 commits in 2 repos", note: "10 activity item(s)" }
+      ]
+    });
+  } else {
+    call("getSettings", null).then(function (s) {
+      if (!s) return;
+      render(s);
+      if (s.username && s.tokenSet && !(s.triggers || []).length) {
+        showWarn("Settings are saved but <b>no trigger is installed</b> — press <b>Install triggers</b> " +
+                 "so the mails actually go out.");
+      }
+    });
+  }
+})();
+</script>
+</body>
+</html>

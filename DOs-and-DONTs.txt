@@ -1,0 +1,116 @@
+========================================================================
+ GITHUB UPDATE AUTOMATION  -  DOs and DON'Ts
+========================================================================
+
+PART 1  -  DOs
+========================================================================
+
+TOKEN / GITHUB
+ 1. DO create a fine-grained PAT with:
+       Repository access  -> Public Repositories (read-only)
+       Repository perms   -> Contents: Read-only  (Metadata flips on by itself)
+ 2. DO set an expiry (90 days is fine) and note the date to renew it.
+ 3. DO check that the token belongs to the SAME account you are reporting on.
+ 4. DO choose "All repositories" only if you need your private repos counted.
+ 5. DO paste the token in the web app's PAT field only - nowhere else.
+
+SPREADSHEET
+ 6. DO create one blank spreadsheet and copy the id between /d/ and /edit.
+ 7. DO paste that id on code.gs line 38, or run setLogSheetId('...') once.
+ 8. DO use a spreadsheet you own (the script runs as you).
+ 9. DO let the script create the "Dec-2026" and "Summary" tabs itself.
+10. DO open the Summary tab when you want mail counts per month.
+11. DO keep the spreadsheet alive - it is your activity history.
+
+APPS SCRIPT PROJECT
+12. DO name the HTML file exactly:  index      (no .html)
+13. DO replace the whole of Code.gs with code.gs (delete the sample function).
+14. DO set Project Settings > Time zone = (GMT+05:30) India Standard Time.
+15. DO press Ctrl+S / Cmd+S before running any function from the editor.
+16. DO run setupLogSheet FIRST and approve the Sheets permission.
+17. DO run testSheetLog and expect: Row written to tab "Dec-2026" (row 2).
+18. DO run preflightCheck until every line reads PASS.
+19. DO run installTriggers and confirm 5 rows in the Triggers panel.
+20. DO send a test mail and one real weekly report before trusting the cron.
+
+DEPLOYMENT
+21. DO deploy as Web app with Execute as: Me, Who has access: Only myself.
+22. DO bookmark the /exec URL - that is your control panel.
+23. DO publish code changes via: Manage deployments > edit > Version: New version.
+24. DO archive any extra deployment so exactly one /exec URL is in use.
+25. DO press Install triggers again after changing the schedule on the page.
+
+OPERATIONS
+26. DO check the Status card now and then (Triggers / Last weekly / Sheet log).
+27. DO glance at Executions in the editor if a mail ever goes missing.
+28. DO renew the token the moment you see 401 Unauthorized.
+29. DO keep a copy of code.gs + index.html (your .zip) before big edits.
+30. DO delete the preview-*.html sample files once you have seen them.
+
+
+PART 2  -  DON'Ts
+========================================================================
+
+SETUP
+ 1. DON'T name the HTML file "index.html" - Apps Script adds .html itself.
+ 2. DON'T leave the default myFunction() or half-pasted code behind.
+ 3. DON'T skip the project time zone - your 19:00 mail will drift.
+ 4. DON'T run a function before saving; the editor runs the last SAVED code.
+ 5. DON'T run debug_resetAll() casually - it wipes settings and triggers.
+ 6. DON'T also create triggers by hand in the Triggers panel; installTriggers
+    already manages them and you will get duplicate mails.
+ 7. DON'T panic at "Google hasn't verified this app" - use
+    Advanced > Go to ... (unsafe) > Continue > Allow.
+
+TOKEN
+ 8. DON'T put the PAT inside code.gs, index.html, or any shared file.
+ 9. DON'T grant write/admin scopes - read-only is all this needs.
+10. DON'T use your GitHub password or an OAuth client secret.
+11. DON'T reuse a token from another account for this report.
+12. DON'T ignore 401 errors; an expired token silently stops all reporting.
+
+SPREADSHEET
+13. DON'T rename "Dec-2026" to "December-2026" - a new tab is created and
+    the renamed one drops out of the Summary totals.
+14. DON'T add your own columns or notes to the Summary tab - it is rebuilt
+    from scratch on every write.
+15. DON'T pre-create the month tab with different headers or column order.
+16. DON'T delete the spreadsheet or move it where you lose edit access.
+17. DON'T expect rows for commits pushed to repos you do not own.
+
+DEPLOYMENT
+18. DON'T press "New deployment" every time - it creates a SECOND URL and
+    the old one keeps serving old code.
+19. DON'T assume scheduled mails need a redeploy - triggers run saved code;
+    only the /exec page needs the new version.
+20. DON'T switch access to "Anyone" or share the /exec URL publicly.
+21. DON'T archive every deployment - the page will return 404.
+
+SCHEDULE
+22. DON'T expect any mail before you press Install triggers; saving is not
+    scheduling.
+23. DON'T change the day/hour on the page and forget to re-install triggers.
+24. DON'T edit the hour in code.gs expecting the schedule to move - the saved
+    web-app value wins.
+25. DON'T change the time zone after installing triggers without re-installing.
+26. DON'T wonder about the 4 monthly triggers - only the real last day sends;
+    the others exit immediately by design.
+
+DATA / LIMITS
+27. DON'T expect commits authored under a different e-mail to be counted.
+28. DON'T raise MAX_REPO_LIST_PAGES / MAX_REPOS_WITH_COMMITS wildly - a run is
+    killed at 6 minutes.
+29. DON'T fire test mails over and over; free Gmail allows 100 mails a day.
+30. DON'T trust the first report if the token is fine-grained and private repos
+    are missing - check the repository access setting instead.
+
+HYGIENE
+31. DON'T paste your PAT or spreadsheet id into public screenshots, gists,
+    chats or issue threads.
+32. DON'T ignore Google's "Summary of failures" e-mail - it means a trigger
+    threw an error; run preflightCheck.
+33. DON'T leave orphan triggers or old deployments lying around after testing.
+
+========================================================================
+ END
+========================================================================
