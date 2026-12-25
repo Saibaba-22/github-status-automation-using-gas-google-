@@ -1,0 +1,9 @@
+# Authors
+
+This project is maintained by:
+
+| Name           | Role                  | Contact                     |
+|----------------|-----------------------|-----------------------------|
+| SAIBABA KOLA   | Creator & maintainer  | k.saibaba2022@email.com     |
+
+To add yourself here, open a PR that updates this file.

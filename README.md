@@ -259,7 +259,7 @@ Your name and email also appear in [AUTHORS](AUTHORS) and the copyright notice i
 Released under the [MIT License](LICENSE). Do what you like, just don't blame me when your Saturday mail arrives at 19:00 sharp. 😄
 
 <p align="center">
-  Maintained by <strong>YOUR NAME</strong> · your@email.com<br>
+  Maintained by <strong>SAIBABA KOLA</strong> · k.saibaba2022@email.com<br>
   Made with ☕ and Google Apps Script · <a href="SETUP.md">Read the setup guide →</a>
 </p>
 

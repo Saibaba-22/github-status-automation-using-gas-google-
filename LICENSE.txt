@@ -1,6 +1,6 @@
 MIT License
 
-Copyright (c) 2026 YOUR NAME <your@email.com>
+Copyright (c) 2026 SAIBABA KOLA <k.saibaba2022@email.com>
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
